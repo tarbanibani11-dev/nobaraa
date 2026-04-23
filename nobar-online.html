@@ -1,0 +1,2079 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#070710">
+  <title>NOBAR ONLINE — Nonton Bareng</title>
+
+  <!-- Google Fonts: Outfit (display) + DM Mono (technical) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+
+  <!-- PeerJS CDN — WebRTC P2P communication -->
+  <script src="https://unpkg.com/peerjs@1.5.1/dist/peerjs.min.js"></script>
+
+  <style>
+    /* ================================================================
+       CSS VARIABLES & RESET
+    ================================================================ */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #070710;
+      --bg2:      #0d0d1e;
+      --bg3:      #121228;
+      --glass:    rgba(255, 255, 255, 0.04);
+      --glass-b:  rgba(255, 255, 255, 0.07);
+      --glass-h:  rgba(255, 255, 255, 0.08);
+      --cyan:     #00e5ff;
+      --purple:   #7c4dff;
+      --cyan-glow: rgba(0, 229, 255, 0.18);
+      --purple-glow: rgba(124, 77, 255, 0.18);
+      --text:     #eeeeff;
+      --text2:    #9090b8;
+      --text3:    #44445a;
+      --red:      #ff4466;
+      --green:    #00ffaa;
+      --yellow:   #ffcc00;
+      --r:        12px;
+      --r2:       18px;
+      --r3:       24px;
+    }
+
+    html, body { height: 100%; font-family: 'Outfit', sans-serif; background: var(--bg); color: var(--text); overflow-x: hidden; }
+    ::-webkit-scrollbar { width: 3px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--text3); border-radius: 99px; }
+    button { font-family: 'Outfit', sans-serif; }
+
+    /* ================================================================
+       LOBBY SCREEN
+    ================================================================ */
+    #lobby {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    /* Animated ambient background */
+    #lobby::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 70% 60% at 15% 15%, rgba(0,229,255,0.07) 0%, transparent 65%),
+        radial-gradient(ellipse 60% 50% at 85% 85%, rgba(124,77,255,0.07) 0%, transparent 65%),
+        radial-gradient(ellipse 40% 40% at 50% 50%, rgba(0,229,255,0.03) 0%, transparent 70%);
+      pointer-events: none;
+      animation: ambient 8s ease-in-out infinite alternate;
+    }
+
+    @keyframes ambient {
+      0%   { opacity: 0.8; }
+      100% { opacity: 1.2; }
+    }
+
+    /* Floating particles */
+    #lobby::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        radial-gradient(1px 1px at 20% 30%, rgba(0,229,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 80% 20%, rgba(124,77,255,0.4) 0%, transparent 100%),
+        radial-gradient(1px 1px at 60% 70%, rgba(0,229,255,0.3) 0%, transparent 100%),
+        radial-gradient(1px 1px at 40% 80%, rgba(124,77,255,0.3) 0%, transparent 100%);
+      background-size: 200px 200px;
+      pointer-events: none;
+      animation: stars 20s linear infinite;
+    }
+
+    @keyframes stars { to { background-position: 200px 200px; } }
+
+    .lobby-card {
+      background: var(--glass);
+      border: 1px solid var(--glass-b);
+      border-radius: var(--r3);
+      padding: 44px 36px;
+      width: 100%;
+      max-width: 420px;
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      box-shadow: 0 32px 80px rgba(0,0,0,0.5), 0 0 0 1px var(--glass-b), inset 0 1px 0 rgba(255,255,255,0.05);
+      position: relative;
+      z-index: 1;
+      animation: card-in 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) forwards;
+    }
+
+    @keyframes card-in {
+      from { opacity: 0; transform: translateY(24px) scale(0.97); }
+      to   { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    .logo {
+      text-align: center;
+      margin-bottom: 32px;
+    }
+
+    .logo-icon {
+      width: 68px;
+      height: 68px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      border-radius: var(--r2);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 14px;
+      font-size: 30px;
+      box-shadow: 0 12px 40px var(--cyan-glow), 0 4px 12px rgba(0,0,0,0.4);
+      animation: icon-float 4s ease-in-out infinite;
+    }
+
+    @keyframes icon-float {
+      0%, 100% { transform: translateY(0px); }
+      50%       { transform: translateY(-6px); }
+    }
+
+    .logo h1 {
+      font-size: 26px;
+      font-weight: 900;
+      letter-spacing: -1px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 4px;
+    }
+
+    .logo p { color: var(--text2); font-size: 13px; font-weight: 400; }
+
+    /* Tabs */
+    .tabs {
+      display: flex;
+      background: rgba(0,0,0,0.35);
+      border-radius: var(--r);
+      padding: 4px;
+      margin-bottom: 24px;
+      gap: 4px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      padding: 10px 8px;
+      border: none;
+      border-radius: calc(var(--r) - 2px);
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.25s cubic-bezier(0.34, 1.4, 0.64, 1);
+      background: transparent;
+      color: var(--text2);
+      letter-spacing: 0.2px;
+    }
+
+    .tab-btn.active {
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      color: white;
+      box-shadow: 0 4px 16px var(--cyan-glow);
+    }
+
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; animation: fadeUp 0.25s ease; }
+
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Form elements */
+    .form-group { margin-bottom: 14px; }
+
+    .form-label {
+      display: block;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text3);
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      margin-bottom: 7px;
+    }
+
+    .form-input {
+      width: 100%;
+      padding: 13px 15px;
+      background: rgba(0,0,0,0.35);
+      border: 1px solid var(--glass-b);
+      border-radius: var(--r);
+      font-size: 14px;
+      color: var(--text);
+      outline: none;
+      transition: all 0.2s;
+      appearance: none;
+    }
+
+    .form-input:focus {
+      border-color: var(--cyan);
+      box-shadow: 0 0 0 3px var(--cyan-glow);
+    }
+
+    .form-input::placeholder { color: var(--text3); }
+
+    .btn-primary {
+      width: 100%;
+      padding: 14px;
+      background: linear-gradient(135deg, var(--cyan) 0%, var(--purple) 100%);
+      border: none;
+      border-radius: var(--r);
+      font-size: 14px;
+      font-weight: 800;
+      color: white;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.4px;
+      margin-top: 6px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-primary::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: rgba(255,255,255,0.1);
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .btn-primary:hover::before { opacity: 1; }
+    .btn-primary:hover { transform: translateY(-2px); box-shadow: 0 8px 28px var(--cyan-glow); }
+    .btn-primary:active { transform: translateY(0); }
+
+    .error-msg {
+      margin-top: 10px;
+      padding: 10px 14px;
+      background: rgba(255, 68, 102, 0.1);
+      border: 1px solid rgba(255, 68, 102, 0.25);
+      border-radius: var(--r);
+      font-size: 13px;
+      color: var(--red);
+      display: none;
+    }
+
+    /* ================================================================
+       ROOM SCREEN
+    ================================================================ */
+    #room {
+      display: none;
+      flex-direction: column;
+      height: 100vh;
+      height: 100dvh; /* Dynamic viewport for mobile */
+      overflow: hidden;
+    }
+
+    /* ── TOP BAR ── */
+    .topbar {
+      height: 50px;
+      min-height: 50px;
+      background: rgba(13, 13, 30, 0.95);
+      border-bottom: 1px solid var(--glass-b);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      display: flex;
+      align-items: center;
+      padding: 0 14px;
+      gap: 10px;
+      z-index: 50;
+      flex-shrink: 0;
+    }
+
+    .tb-logo {
+      font-size: 15px;
+      font-weight: 900;
+      letter-spacing: -0.5px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      white-space: nowrap;
+    }
+
+    .tb-divider { width: 1px; height: 20px; background: var(--glass-b); }
+
+    .tb-room-id {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--glass);
+      border: 1px solid var(--glass-b);
+      border-radius: 8px;
+      padding: 4px 10px;
+      font-family: 'DM Mono', monospace;
+      font-size: 12px;
+      color: var(--text2);
+      cursor: pointer;
+      transition: all 0.2s;
+      white-space: nowrap;
+    }
+
+    .tb-room-id:hover { border-color: var(--cyan); color: var(--cyan); }
+
+    .tb-badge {
+      padding: 3px 9px;
+      border-radius: 99px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .badge-host   { background: rgba(0,229,255,0.12); color: var(--cyan);   border: 1px solid rgba(0,229,255,0.25); }
+    .badge-member { background: rgba(124,77,255,0.12); color: #a47dff; border: 1px solid rgba(124,77,255,0.25); }
+
+    .tb-users {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text2);
+    }
+
+    .tb-sync {
+      margin-left: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 11px;
+      color: var(--text3);
+      white-space: nowrap;
+    }
+
+    .sync-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--text3);
+      flex-shrink: 0;
+      transition: background 0.3s;
+    }
+
+    .sync-dot.on {
+      background: var(--green);
+      box-shadow: 0 0 8px var(--green);
+      animation: blink 2.5s ease-in-out infinite;
+    }
+
+    .sync-dot.warn { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+    .sync-dot.err  { background: var(--red);    box-shadow: 0 0 6px var(--red); }
+
+    @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.35} }
+
+    /* ── ROOM BODY ── */
+    .room-body {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      min-height: 0;
+    }
+
+    /* ── VIDEO COLUMN ── */
+    .video-col {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+    }
+
+    /* ── VIDEO WRAPPER ── */
+    .vid-wrap {
+      position: relative;
+      background: #000;
+      flex-shrink: 0;
+    }
+
+    #main-video {
+      width: 100%;
+      display: block;
+      max-height: 58vh;
+      background: #000;
+      outline: none;
+    }
+
+    /* Video placeholder (no video loaded) */
+    #vid-placeholder {
+      width: 100%;
+      min-height: 220px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      background: #000;
+      gap: 14px;
+      padding: 40px 24px;
+      text-align: center;
+    }
+
+    .ph-icon { font-size: 52px; opacity: 0.2; }
+    #ph-text { font-size: 14px; color: var(--text2); line-height: 1.7; }
+    #ph-text small { color: var(--text3); font-size: 12px; }
+
+    /* Loading overlay */
+    .vid-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(0,0,0,0.75);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s;
+      backdrop-filter: blur(2px);
+    }
+
+    .vid-overlay.show { opacity: 1; }
+
+    .spinner {
+      width: 40px;
+      height: 40px;
+      border: 3px solid rgba(255,255,255,0.1);
+      border-top-color: var(--cyan);
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Sync flash indicator */
+    .sync-flash {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0,0,0,0.8);
+      border: 1px solid var(--glass-b);
+      border-radius: 8px;
+      padding: 5px 11px;
+      font-size: 11px;
+      color: var(--green);
+      display: none;
+      align-items: center;
+      gap: 5px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .sync-flash.show { display: flex; }
+
+    /* ── VIDEO CONTROLS ── */
+    .vid-controls {
+      background: linear-gradient(0deg, #07071099 0%, transparent 100%);
+      background: var(--bg2);
+      border-top: 1px solid var(--glass-b);
+      padding: 10px 14px 12px;
+      flex-shrink: 0;
+    }
+
+    /* Progress / seekbar */
+    .seek-bar {
+      height: 4px;
+      background: rgba(255,255,255,0.12);
+      border-radius: 99px;
+      cursor: pointer;
+      margin-bottom: 10px;
+      position: relative;
+      transition: height 0.15s;
+    }
+
+    .seek-bar:hover { height: 6px; }
+
+    .seek-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--purple));
+      border-radius: 99px;
+      pointer-events: none;
+      position: relative;
+      transition: width 0.1s linear;
+    }
+
+    .seek-fill::after {
+      content: '';
+      position: absolute;
+      right: -5px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 11px;
+      height: 11px;
+      background: white;
+      border-radius: 50%;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+      opacity: 0;
+      transition: opacity 0.15s;
+    }
+
+    .seek-bar:hover .seek-fill::after { opacity: 1; }
+
+    /* Control buttons row */
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .c-btn {
+      width: 34px;
+      height: 34px;
+      border: none;
+      background: transparent;
+      color: var(--text);
+      cursor: pointer;
+      border-radius: 8px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+      transition: all 0.15s;
+    }
+
+    .c-btn:hover { background: var(--glass-h); color: var(--cyan); }
+
+    .c-btn.locked {
+      opacity: 0.28;
+      cursor: not-allowed !important;
+      pointer-events: none;
+    }
+
+    .c-btn svg { width: 16px; height: 16px; fill: currentColor; flex-shrink: 0; }
+
+    .time-txt {
+      font-family: 'DM Mono', monospace;
+      font-size: 11px;
+      color: var(--text2);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    .ctrl-spacer { flex: 1; }
+
+    /* Volume */
+    .vol-wrap { display: flex; align-items: center; gap: 6px; }
+
+    input[type=range].vol-range {
+      -webkit-appearance: none;
+      width: 65px;
+      height: 3px;
+      border-radius: 99px;
+      background: rgba(255,255,255,0.15);
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type=range].vol-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      background: var(--cyan);
+      cursor: pointer;
+    }
+
+    .speed-sel {
+      background: var(--glass);
+      border: 1px solid var(--glass-b);
+      color: var(--text);
+      font-size: 11px;
+      border-radius: 6px;
+      padding: 4px 7px;
+      cursor: pointer;
+      outline: none;
+    }
+
+    /* ── URL INPUT (host only) ── */
+    .url-panel {
+      background: var(--bg3);
+      border-top: 1px solid var(--glass-b);
+      padding: 10px 14px;
+      flex-shrink: 0;
+      display: none;
+    }
+
+    .url-hint { font-size: 10px; color: var(--text3); margin-bottom: 7px; line-height: 1.6; }
+
+    .url-row { display: flex; gap: 7px; }
+
+    .url-inp {
+      flex: 1;
+      padding: 9px 12px;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid var(--glass-b);
+      border-radius: var(--r);
+      font-size: 12px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      min-width: 0;
+    }
+
+    .url-inp:focus { border-color: var(--cyan); }
+    .url-inp::placeholder { color: var(--text3); }
+
+    .btn-load {
+      padding: 9px 16px;
+      background: var(--cyan);
+      border: none;
+      border-radius: var(--r);
+      color: #07071a;
+      font-size: 12px;
+      font-weight: 800;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .btn-load:hover { box-shadow: 0 4px 16px var(--cyan-glow); filter: brightness(1.08); }
+
+    .url-err {
+      margin-top: 7px;
+      padding: 8px 12px;
+      background: rgba(255,68,102,0.1);
+      border: 1px solid rgba(255,68,102,0.25);
+      border-radius: 8px;
+      font-size: 12px;
+      color: var(--red);
+      display: none;
+    }
+
+    /* ── CHAT PANEL (desktop) ── */
+    .chat-panel {
+      width: 290px;
+      background: var(--bg2);
+      border-left: 1px solid var(--glass-b);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .chat-head {
+      padding: 12px 14px;
+      border-bottom: 1px solid var(--glass-b);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+    }
+
+    .chat-title { font-size: 13px; font-weight: 700; }
+
+    .online-badge {
+      font-size: 10px;
+      color: var(--green);
+      background: rgba(0,255,170,0.1);
+      border: 1px solid rgba(0,255,170,0.2);
+      border-radius: 99px;
+      padding: 2px 8px;
+    }
+
+    /* Emoji quick row */
+    .emoji-row {
+      display: flex;
+      gap: 2px;
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--glass-b);
+      flex-shrink: 0;
+    }
+
+    .e-btn {
+      border: none;
+      background: transparent;
+      cursor: pointer;
+      font-size: 17px;
+      padding: 3px;
+      border-radius: 5px;
+      transition: transform 0.12s;
+      line-height: 1;
+    }
+
+    .e-btn:hover { transform: scale(1.35); }
+
+    /* Messages list */
+    .chat-msgs {
+      flex: 1;
+      overflow-y: auto;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .msg-item { display: flex; flex-direction: column; gap: 2px; }
+
+    .msg-head { display: flex; align-items: baseline; gap: 6px; }
+
+    .msg-user {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--cyan);
+    }
+
+    .msg-user.is-host::after { content: ' 👑'; font-size: 10px; }
+
+    .msg-time { font-size: 10px; color: var(--text3); }
+
+    .msg-body { font-size: 13px; color: var(--text); line-height: 1.5; word-break: break-word; }
+
+    .sys-msg {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text3);
+      padding: 3px 0;
+      font-style: italic;
+    }
+
+    /* Chat input area */
+    .chat-inp-wrap {
+      padding: 10px;
+      border-top: 1px solid var(--glass-b);
+      display: flex;
+      gap: 6px;
+      align-items: flex-end;
+      flex-shrink: 0;
+    }
+
+    .chat-inp {
+      flex: 1;
+      padding: 9px 11px;
+      background: rgba(0,0,0,0.4);
+      border: 1px solid var(--glass-b);
+      border-radius: 10px;
+      font-size: 13px;
+      color: var(--text);
+      outline: none;
+      resize: none;
+      max-height: 90px;
+      transition: border-color 0.2s;
+      line-height: 1.4;
+    }
+
+    .chat-inp:focus { border-color: var(--cyan); }
+    .chat-inp::placeholder { color: var(--text3); }
+
+    .chat-send {
+      width: 36px;
+      height: 36px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      border: none;
+      border-radius: 10px;
+      color: white;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .chat-send:hover { box-shadow: 0 4px 14px var(--cyan-glow); filter: brightness(1.1); }
+
+    /* ================================================================
+       MOBILE CHAT SHEET
+    ================================================================ */
+    .m-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.55);
+      z-index: 200;
+      backdrop-filter: blur(5px);
+      opacity: 0;
+      transition: opacity 0.3s;
+    }
+
+    .m-overlay.open { opacity: 1; pointer-events: all; }
+
+    .m-chat-sheet {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 72vh;
+      background: var(--bg2);
+      border-top: 1px solid var(--glass-b);
+      border-radius: 20px 20px 0 0;
+      display: flex;
+      flex-direction: column;
+      z-index: 201;
+      transform: translateY(100%);
+      transition: transform 0.35s cubic-bezier(0.34, 1.2, 0.64, 1);
+    }
+
+    .m-chat-sheet.open { transform: translateY(0); }
+
+    .drag-handle {
+      width: 36px;
+      height: 4px;
+      background: var(--text3);
+      border-radius: 99px;
+      margin: 10px auto 6px;
+      flex-shrink: 0;
+    }
+
+    /* Chat FAB button */
+    .chat-fab {
+      position: fixed;
+      bottom: 18px;
+      right: 14px;
+      width: 50px;
+      height: 50px;
+      background: linear-gradient(135deg, var(--cyan), var(--purple));
+      border: none;
+      border-radius: 50%;
+      color: white;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 8px 28px rgba(0,229,255,0.28);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 150;
+      transition: all 0.2s;
+    }
+
+    .chat-fab:hover { transform: scale(1.08); }
+
+    .chat-fab .unread-dot {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      width: 12px;
+      height: 12px;
+      background: var(--red);
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+      display: none;
+    }
+
+    .chat-fab.has-unread .unread-dot { display: block; }
+
+    /* ================================================================
+       NOTIFICATIONS
+    ================================================================ */
+    #notifs {
+      position: fixed;
+      top: 60px;
+      right: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      z-index: 1000;
+      pointer-events: none;
+      max-width: 260px;
+    }
+
+    .notif {
+      background: rgba(13,13,30,0.96);
+      border: 1px solid var(--glass-b);
+      border-radius: var(--r);
+      padding: 9px 14px;
+      font-size: 12px;
+      color: var(--text);
+      backdrop-filter: blur(20px);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      animation: notif-in 0.3s ease;
+    }
+
+    @keyframes notif-in {
+      from { opacity:0; transform:translateX(16px); }
+      to   { opacity:1; transform:translateX(0); }
+    }
+
+    .notif.out { animation: notif-out 0.3s ease forwards; }
+
+    @keyframes notif-out {
+      from { opacity:1; transform:translateX(0); }
+      to   { opacity:0; transform:translateX(16px); }
+    }
+
+    /* ================================================================
+       RESPONSIVE / MOBILE
+    ================================================================ */
+    @media (max-width: 768px) {
+      /* Hide desktop chat, show FAB */
+      .chat-panel { display: none; }
+      .m-overlay  { display: block; pointer-events: none; }
+      .chat-fab   { display: flex; }
+
+      /* Smaller video */
+      #main-video { max-height: 32vh; }
+      #vid-placeholder { min-height: 160px; }
+
+      /* Compact topbar */
+      .topbar { padding: 0 10px; gap: 7px; }
+      .tb-logo { font-size: 13px; }
+      .tb-room-id { font-size: 11px; padding: 3px 8px; }
+      .tb-sync span { display: none; }
+
+      /* Volume hidden on tiny screens */
+      .vol-wrap { display: none; }
+
+      .lobby-card { padding: 28px 20px; }
+    }
+
+    @media (max-width: 380px) {
+      .tb-users { display: none; }
+      .speed-sel { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!--
+  ================================================================
+    NOBAR ONLINE — All-in-One HTML
+  ================================================================
+    HOW TO USE:
+    1. Buka file ini di browser (Chrome / Firefox / Edge)
+    2. Klik "Buat Room" → isi username → klik tombol
+    3. Masukkan link Google Drive video:
+       https://drive.google.com/file/d/FILE_ID/view?usp=sharing
+       ⚠️  File HARUS di-share ke "Anyone with the link"
+    4. Share Room ID ke teman-teman
+    5. Teman buka URL yang sama → tab "Masuk Room" → isi Room ID
+    6. Video tersinkronisasi otomatis!
+
+    JARINGAN BERBEDA: Menggunakan PeerJS (WebRTC over internet)
+    TAB YANG SAMA:   Fallback ke BroadcastChannel (lokal)
+  ================================================================
+  -->
+
+  <!-- ================================================================
+       LOBBY SCREEN
+  ================================================================ -->
+  <div id="lobby">
+    <div class="lobby-card">
+
+      <!-- Logo -->
+      <div class="logo">
+        <div class="logo-icon">🎬</div>
+        <h1>NOBAR ONLINE</h1>
+        <p>Nonton bareng dari mana saja &nbsp;·&nbsp; Gratis selamanya</p>
+      </div>
+
+      <!-- Tabs -->
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('create')">✨ Buat Room</button>
+        <button class="tab-btn" onclick="switchTab('join')">🔗 Masuk Room</button>
+      </div>
+
+      <!-- Create Tab -->
+      <div class="tab-panel active" id="tab-create">
+        <div class="form-group">
+          <label class="form-label">Username Kamu</label>
+          <input class="form-input" id="c-user" type="text" placeholder="Isi username atau kosongkan..." maxlength="20" autocomplete="off">
+        </div>
+        <button class="btn-primary" onclick="doCreate()">🚀 &nbsp;Buat Room Sekarang</button>
+        <div class="error-msg" id="c-err"></div>
+      </div>
+
+      <!-- Join Tab -->
+      <div class="tab-panel" id="tab-join">
+        <div class="form-group">
+          <label class="form-label">Username Kamu</label>
+          <input class="form-input" id="j-user" type="text" placeholder="Isi username atau kosongkan..." maxlength="20" autocomplete="off">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Room ID</label>
+          <input class="form-input" id="j-room" type="text" placeholder="Contoh: AB12CD" maxlength="10"
+                 style="text-transform:uppercase;font-family:'DM Mono',monospace;letter-spacing:2px;"
+                 autocomplete="off" oninput="this.value=this.value.toUpperCase()">
+        </div>
+        <button class="btn-primary" onclick="doJoin()">🎬 &nbsp;Masuk ke Room</button>
+        <div class="error-msg" id="j-err"></div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ================================================================
+       ROOM SCREEN
+  ================================================================ -->
+  <div id="room">
+
+    <!-- TOP BAR -->
+    <div class="topbar">
+      <span class="tb-logo">NOBAR</span>
+      <div class="tb-divider"></div>
+      <div class="tb-room-id" id="tb-room-id" onclick="copyLink()" title="Klik untuk copy link undangan">
+        📋 <span id="tb-rid"></span>
+      </div>
+      <span class="tb-badge" id="tb-badge"></span>
+      <div class="tb-users">
+        <span>👥</span>
+        <span id="tb-ucount">1</span>
+        <span style="color:var(--text3)">user</span>
+      </div>
+      <div class="tb-sync">
+        <div class="sync-dot" id="s-dot"></div>
+        <span id="s-txt">Memulai...</span>
+      </div>
+    </div>
+
+    <!-- ROOM BODY -->
+    <div class="room-body">
+
+      <!-- VIDEO COLUMN -->
+      <div class="video-col">
+
+        <!-- Video Wrapper -->
+        <div class="vid-wrap" id="vid-wrap">
+
+          <!-- Placeholder (no video) -->
+          <div id="vid-placeholder">
+            <div class="ph-icon">📽️</div>
+            <p id="ph-text">Menunggu host memuat video...<br><small>Host akan memasukkan link Google Drive</small></p>
+          </div>
+
+          <!-- Video Element -->
+          <video id="main-video" playsinline preload="metadata" style="display:none;"></video>
+
+          <!-- Loading Overlay -->
+          <div class="vid-overlay" id="vid-loading">
+            <div class="spinner"></div>
+          </div>
+
+          <!-- Sync Flash -->
+          <div class="sync-flash" id="sync-flash">
+            <div class="spinner" style="width:12px;height:12px;border-width:2px;"></div>
+            Menyinkronkan...
+          </div>
+
+        </div><!-- /vid-wrap -->
+
+        <!-- Controls -->
+        <div class="vid-controls">
+          <!-- Seek Bar -->
+          <div class="seek-bar" id="seek-bar" onclick="onSeek(event)">
+            <div class="seek-fill" id="seek-fill" style="width:0%"></div>
+          </div>
+          <!-- Buttons Row -->
+          <div class="ctrl-row">
+            <!-- Play/Pause -->
+            <button class="c-btn" id="btn-play" onclick="togglePlay()" title="Play / Pause (Host only)">
+              <!-- Play icon -->
+              <svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            </button>
+            <!-- Volume / Mute -->
+            <div class="vol-wrap">
+              <button class="c-btn" id="btn-mute" onclick="toggleMute()" title="Mute">
+                <svg viewBox="0 0 24 24" id="vol-icon"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/></svg>
+              </button>
+              <input type="range" class="vol-range" id="vol-range" min="0" max="1" step="0.05" value="1" oninput="setVol(this.value)">
+            </div>
+            <!-- Time -->
+            <span class="time-txt" id="time-txt">0:00 / 0:00</span>
+            <div class="ctrl-spacer"></div>
+            <!-- Speed -->
+            <select class="speed-sel" id="speed-sel" onchange="setSpeed(this.value)" title="Playback speed">
+              <option value="0.5">0.5×</option>
+              <option value="0.75">0.75×</option>
+              <option value="1" selected>1×</option>
+              <option value="1.25">1.25×</option>
+              <option value="1.5">1.5×</option>
+              <option value="2">2×</option>
+            </select>
+            <!-- Fullscreen -->
+            <button class="c-btn" onclick="goFullscreen()" title="Fullscreen">
+              <svg viewBox="0 0 24 24"><path d="M7 14H5v5h5v-2H7v-3zm-2-4h2V7h3V5H5v5zm12 7h-3v2h5v-5h-2v3zM14 5v2h3v3h2V5h-5z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- URL Panel (host only) -->
+        <div class="url-panel" id="url-panel">
+          <div class="url-hint">
+            📁 Masukkan Google Drive link &nbsp;·&nbsp; Pastikan file sudah di-share "Anyone with the link"
+          </div>
+          <div class="url-row">
+            <input class="url-inp" id="url-inp" type="text"
+                   placeholder="https://drive.google.com/file/d/FILE_ID/view...">
+            <button class="btn-load" onclick="loadVid()">▶ Muat</button>
+          </div>
+          <div class="url-err" id="url-err"></div>
+        </div>
+
+      </div><!-- /video-col -->
+
+      <!-- DESKTOP CHAT PANEL -->
+      <div class="chat-panel" id="desk-chat">
+        <div class="chat-head">
+          <span class="chat-title">💬 Live Chat</span>
+          <span class="online-badge" id="d-online">1 online</span>
+        </div>
+        <div class="emoji-row">
+          <button class="e-btn" onclick="insEmoji('😂')">😂</button>
+          <button class="e-btn" onclick="insEmoji('❤️')">❤️</button>
+          <button class="e-btn" onclick="insEmoji('🔥')">🔥</button>
+          <button class="e-btn" onclick="insEmoji('👏')">👏</button>
+          <button class="e-btn" onclick="insEmoji('😱')">😱</button>
+          <button class="e-btn" onclick="insEmoji('😭')">😭</button>
+          <button class="e-btn" onclick="insEmoji('💯')">💯</button>
+          <button class="e-btn" onclick="insEmoji('🎬')">🎬</button>
+        </div>
+        <div class="chat-msgs" id="d-msgs"></div>
+        <div class="chat-inp-wrap">
+          <textarea class="chat-inp" id="d-inp" placeholder="Ketik pesan..." rows="1"
+                    onkeydown="chatKey(event,'d')" oninput="autoResize(this)"></textarea>
+          <button class="chat-send" onclick="sendChat('d')">➤</button>
+        </div>
+      </div>
+
+    </div><!-- /room-body -->
+
+  </div><!-- /room -->
+
+  <!-- ================================================================
+       MOBILE CHAT SHEET
+  ================================================================ -->
+  <div class="m-overlay" id="m-overlay" onclick="closeMobileChat()"></div>
+  <div class="m-chat-sheet" id="m-chat-sheet">
+    <div class="drag-handle"></div>
+    <div class="chat-head">
+      <span class="chat-title">💬 Live Chat</span>
+      <button onclick="closeMobileChat()"
+              style="border:none;background:none;color:var(--text2);cursor:pointer;font-size:17px;padding:4px;">✕</button>
+    </div>
+    <div class="emoji-row">
+      <button class="e-btn" onclick="insEmoji('😂')">😂</button>
+      <button class="e-btn" onclick="insEmoji('❤️')">❤️</button>
+      <button class="e-btn" onclick="insEmoji('🔥')">🔥</button>
+      <button class="e-btn" onclick="insEmoji('👏')">👏</button>
+      <button class="e-btn" onclick="insEmoji('😱')">😱</button>
+      <button class="e-btn" onclick="insEmoji('😭')">😭</button>
+      <button class="e-btn" onclick="insEmoji('💯')">💯</button>
+      <button class="e-btn" onclick="insEmoji('🎬')">🎬</button>
+    </div>
+    <div class="chat-msgs" id="m-msgs"></div>
+    <div class="chat-inp-wrap">
+      <textarea class="chat-inp" id="m-inp" placeholder="Ketik pesan..." rows="1"
+                onkeydown="chatKey(event,'m')" oninput="autoResize(this)"></textarea>
+      <button class="chat-send" onclick="sendChat('m')">➤</button>
+    </div>
+  </div>
+
+  <!-- Mobile Chat FAB -->
+  <button class="chat-fab" id="chat-fab" onclick="openMobileChat()">
+    💬
+    <span class="unread-dot" id="unread-dot"></span>
+  </button>
+
+  <!-- Notifications -->
+  <div id="notifs"></div>
+
+  <!-- ================================================================
+       JAVASCRIPT — ALL LOGIC
+  ================================================================ -->
+  <script>
+    /* ================================================================
+       STATE — Single source of truth
+    ================================================================ */
+    const S = {
+      isHost:     false,
+      roomId:     null,
+      username:   null,
+      peer:       null,         // PeerJS Peer instance
+      conns:      {},           // { peerId: DataConnection } — host only
+      hostConn:   null,         // DataConnection to host — member only
+      usePeer:    false,        // PeerJS loaded & working
+      bc:         null,         // BroadcastChannel fallback
+      videoUrl:   null,         // Current video direct URL
+      userMap:    {},           // { peerId: username }
+      syncTimer:  null,         // Periodic sync interval
+      unread:     0,
+      mobileOpen: false,
+    };
+
+    /* ── Video element shorthand ── */
+    const VID = document.getElementById('main-video');
+
+    /* ================================================================
+       UTILITIES
+    ================================================================ */
+
+    /** Generate a 6-char alphanumeric room ID */
+    function genRoomId() {
+      const c = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      return Array.from({length: 6}, () => c[Math.floor(Math.random() * c.length)]).join('');
+    }
+
+    /** Random fun username */
+    function genUsername() {
+      const adj  = ['Cool','Epic','Kece','Seru','Gokil','Super','Nonton','Asik'];
+      const noun = ['Singa','Harimau','Naga','Elang','Panda','Sapi','Burung'];
+      return adj[Math.floor(Math.random()*adj.length)] + noun[Math.floor(Math.random()*noun.length)] + Math.floor(Math.random()*99);
+    }
+
+    /**
+     * Convert any Google Drive share URL to a direct-playable URL.
+     * Also accepts plain HTTP/HTTPS video URLs as pass-through.
+     */
+    function toDirectUrl(raw) {
+      if (!raw) return null;
+      raw = raw.trim();
+
+      let id = null;
+
+      // Pattern 1: /file/d/FILE_ID/
+      const m1 = raw.match(/\/file\/d\/([a-zA-Z0-9_-]{15,})/);
+      if (m1) id = m1[1];
+
+      // Pattern 2: ?id=FILE_ID or &id=FILE_ID
+      if (!id) {
+        const m2 = raw.match(/[?&]id=([a-zA-Z0-9_-]{15,})/);
+        if (m2) id = m2[1];
+      }
+
+      // Pattern 3: /open?id=...
+      if (!id) {
+        const m3 = raw.match(/open\?id=([a-zA-Z0-9_-]{15,})/);
+        if (m3) id = m3[1];
+      }
+
+      // Pattern 4: uc?export=download&id=FILE_ID (already converted)
+      if (!id) {
+        const m4 = raw.match(/uc\?.*id=([a-zA-Z0-9_-]{15,})/);
+        if (m4) id = m4[1];
+      }
+
+      if (id) {
+        // Primary: direct download link
+        return `https://drive.google.com/uc?export=download&id=${id}`;
+      }
+
+      // If looks like a regular HTTP video URL, pass through
+      if (/^https?:\/\/.+\.(mp4|webm|ogg|mkv|mov)/i.test(raw) || raw.startsWith('blob:')) {
+        return raw;
+      }
+
+      return null; // Invalid
+    }
+
+    /** Format seconds → M:SS or H:MM:SS */
+    function fmt(t) {
+      if (!isFinite(t) || isNaN(t)) return '0:00';
+      const h = Math.floor(t/3600), m = Math.floor((t%3600)/60), s = Math.floor(t%60);
+      return h ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+    }
+
+    function pad(n) { return String(n).padStart(2,'0'); }
+
+    function esc(t) {
+      return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+    }
+
+    function nowHM() {
+      const d = new Date();
+      return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    }
+
+    /* ================================================================
+       UI HELPERS
+    ================================================================ */
+
+    /** Show a toast notification */
+    function toast(msg, ms=3200) {
+      const box = document.getElementById('notifs');
+      const el  = document.createElement('div');
+      el.className = 'notif';
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => {
+        el.classList.add('out');
+        setTimeout(() => el.remove(), 300);
+      }, ms);
+    }
+
+    /** Show inline error in lobby */
+    function showErr(id, msg) {
+      const el = document.getElementById(id);
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display='none', 4500);
+    }
+
+    /** Switch lobby tabs */
+    function switchTab(t) {
+      document.querySelectorAll('.tab-btn').forEach((b,i) => {
+        b.classList.toggle('active', (i===0 && t==='create') || (i===1 && t==='join'));
+      });
+      document.getElementById('tab-create').classList.toggle('active', t==='create');
+      document.getElementById('tab-join').classList.toggle('active', t==='join');
+    }
+
+    /** Update sync indicator in topbar */
+    function setSyncStatus(state, txt) {
+      const dot = document.getElementById('s-dot');
+      const tx  = document.getElementById('s-txt');
+      tx.textContent = txt;
+      dot.className = 'sync-dot';
+      if (state==='on')   dot.classList.add('on');
+      if (state==='warn') dot.classList.add('warn');
+      if (state==='err')  dot.classList.add('err');
+    }
+
+    /** Update user count display */
+    function setUserCount(n) {
+      document.getElementById('tb-ucount').textContent = n;
+      document.getElementById('d-online').textContent  = `${n} online`;
+    }
+
+    /** Auto-resize textarea */
+    function autoResize(el) {
+      el.style.height = 'auto';
+      el.style.height = Math.min(el.scrollHeight, 88) + 'px';
+    }
+
+    /* ================================================================
+       LOBBY ACTIONS
+    ================================================================ */
+
+    function doCreate() {
+      let u = document.getElementById('c-user').value.trim() || genUsername();
+      S.isHost   = true;
+      S.roomId   = genRoomId();
+      S.username = u;
+      S.userMap[S.roomId] = u;
+      enterRoom();
+    }
+
+    function doJoin() {
+      let u = document.getElementById('j-user').value.trim() || genUsername();
+      let r = document.getElementById('j-room').value.trim().toUpperCase();
+      if (!r || r.length < 4) { showErr('j-err','Masukkan Room ID yang valid!'); return; }
+      S.isHost   = false;
+      S.roomId   = r;
+      S.username = u;
+      enterRoom();
+    }
+
+    /* ================================================================
+       ENTER ROOM — Transition from lobby to room screen
+    ================================================================ */
+
+    function enterRoom() {
+      document.getElementById('lobby').style.display = 'none';
+      const room = document.getElementById('room');
+      room.style.display = 'flex';
+
+      // Topbar info
+      document.getElementById('tb-rid').textContent = S.roomId;
+      const badge = document.getElementById('tb-badge');
+
+      if (S.isHost) {
+        badge.textContent = '👑 Host';
+        badge.className   = 'tb-badge badge-host';
+        document.getElementById('url-panel').style.display = 'block';
+        document.getElementById('ph-text').innerHTML =
+          '🎬 Masukkan link Google Drive video di bawah<br>' +
+          '<small>File harus di-share "Anyone with the link"</small>';
+      } else {
+        badge.textContent = '👤 Member';
+        badge.className   = 'tb-badge badge-member';
+        lockControls(); // Members cannot control video
+      }
+
+      // Init communication layer
+      initComms();
+
+      // Welcome messages
+      sysMsg(`Selamat datang di room ${S.roomId} 🎬`);
+      sysMsg(`Kamu: ${S.username} ${S.isHost ? '(Host 👑)' : '(Member)'}`);
+
+      // Start periodic host sync
+      startSyncTimer();
+    }
+
+    /* ================================================================
+       COMMUNICATION LAYER
+       Priority: PeerJS (WebRTC) → BroadcastChannel (local fallback)
+    ================================================================ */
+
+    function initComms() {
+      if (typeof Peer !== 'undefined') {
+        initPeerJS();
+      } else {
+        console.warn('[NOBAR] PeerJS not available, using BroadcastChannel');
+        initBC();
+      }
+    }
+
+    /* ── PeerJS Setup ── */
+    function initPeerJS() {
+      /*
+        Host uses known ID: "nobar-ROOMID"
+        This lets members find the host by Room ID only.
+      */
+      const pid = S.isHost ? `nobar-${S.roomId}` : undefined;
+
+      S.peer = new Peer(pid, {
+        debug: 0,
+        config: {
+          iceServers: [
+            { urls: 'stun:stun.l.google.com:19302' },
+            { urls: 'stun:stun1.l.google.com:19302' },
+            { urls: 'stun:stun.cloudflare.com:3478' }
+          ]
+        }
+      });
+
+      S.peer.on('open', id => {
+        S.usePeer = true;
+        console.log('[NOBAR] PeerJS open, ID:', id);
+        setSyncStatus('on', 'P2P Aktif');
+
+        if (S.isHost) {
+          listenHost();
+          toast(`Room ${S.roomId} siap! Bagikan Room ID ke temanmu 🎉`);
+        } else {
+          connectHost();
+        }
+      });
+
+      S.peer.on('error', err => {
+        console.error('[NOBAR] PeerJS error:', err.type, err);
+        if (err.type === 'unavailable-id' && S.isHost) {
+          // Room ID collision — regenerate
+          S.peer.destroy();
+          S.roomId = genRoomId();
+          document.getElementById('tb-rid').textContent = S.roomId;
+          setTimeout(initPeerJS, 600);
+          return;
+        }
+        // Fallback
+        setSyncStatus('warn', 'Mode Lokal');
+        toast('⚠️ P2P gagal, beralih ke mode lokal (BroadcastChannel)');
+        initBC();
+      });
+
+      S.peer.on('disconnected', () => {
+        setSyncStatus('warn', 'Reconnecting...');
+        setTimeout(() => S.peer && !S.peer.destroyed && S.peer.reconnect(), 3000);
+      });
+    }
+
+    /* Host: Listen for incoming member connections */
+    function listenHost() {
+      S.peer.on('connection', conn => {
+        const pid = conn.peer;
+        S.conns[pid] = conn;
+
+        conn.on('open', () => {
+          console.log('[NOBAR] Member connected:', pid);
+
+          // Send current video state to new member
+          if (S.videoUrl) {
+            conn.send({
+              t: 'video-load',
+              url:     S.videoUrl,
+              time:    VID.currentTime,
+              playing: !VID.paused
+            });
+          }
+          setUserCount(Object.keys(S.conns).length + 1);
+        });
+
+        conn.on('data', d => onMsg(d, pid));
+
+        conn.on('close', () => {
+          const who = S.userMap[pid] || 'Seseorang';
+          delete S.conns[pid];
+          delete S.userMap[pid];
+          setUserCount(Object.keys(S.conns).length + 1);
+          sysMsg(`👋 ${who} telah meninggalkan room`);
+          toast(`👋 ${who} keluar`);
+          bcastAll({ t:'user-count', n: Object.keys(S.conns).length + 1 });
+        });
+
+        conn.on('error', () => delete S.conns[pid]);
+      });
+    }
+
+    /* Member: Connect to host */
+    function connectHost() {
+      setSyncStatus('warn', 'Menghubungkan...');
+      const hostId = `nobar-${S.roomId}`;
+
+      try {
+        const conn = S.peer.connect(hostId, {
+          reliable: true,
+          metadata: { username: S.username }
+        });
+
+        conn.on('open', () => {
+          S.hostConn = conn;
+          setSyncStatus('on', 'Terhubung');
+          toast(`✅ Berhasil masuk Room ${S.roomId}!`);
+          conn.send({ t:'join', username: S.username });
+        });
+
+        conn.on('data', d => onMsg(d, 'host'));
+
+        conn.on('close', () => {
+          S.hostConn = null;
+          setSyncStatus('err', 'Host putus');
+          sysMsg('⚠️ Koneksi ke host terputus. Coba refresh halaman.');
+          toast('⚠️ Host terputus!');
+        });
+
+        conn.on('error', () => {
+          setSyncStatus('err', 'Gagal konek');
+          sysMsg('❌ Gagal terhubung. Periksa Room ID dan pastikan host aktif.');
+          toast('❌ Gagal masuk room. Room ID salah atau host belum aktif.');
+        });
+
+        // 12-second connection timeout
+        setTimeout(() => {
+          if (!S.hostConn) {
+            conn.close();
+            setSyncStatus('err', 'Timeout');
+            sysMsg('❌ Koneksi timeout. Room ID salah atau host tidak aktif.');
+            toast('❌ Timeout. Pastikan Room ID benar dan host sudah aktif.');
+          }
+        }, 12000);
+
+      } catch(e) {
+        console.error('[NOBAR] connect error:', e);
+        initBC();
+      }
+    }
+
+    /* ── BroadcastChannel Fallback ── */
+    /*
+      Works within the same browser (great for multi-tab testing).
+      Channel name = "nobar-ROOMID"
+    */
+    function initBC() {
+      S.bc = new BroadcastChannel(`nobar-${S.roomId}`);
+      S.bc.onmessage = ev => {
+        if (ev.data._sender !== S.username) onMsg(ev.data, ev.data._sender);
+      };
+      setSyncStatus('warn', 'Lokal');
+      if (S.isHost) {
+        toast(`Room ${S.roomId} siap (mode lokal — buka tab baru untuk testing) 🎉`);
+      } else {
+        toast(`✅ Bergabung ke Room ${S.roomId} (mode lokal)`);
+        bcSend({ t:'join', username: S.username });
+      }
+      sysMsg('ℹ️ Mode BroadcastChannel aktif. Cocok untuk testing di tab berbeda (browser sama).');
+    }
+
+    /* ── Send helpers ── */
+
+    /** Broadcast to all connected members (host only) */
+    function bcastAll(data) {
+      if (S.usePeer) {
+        Object.values(S.conns).forEach(c => c.open && c.send(data));
+      } else if (S.bc) {
+        S.bc.postMessage({ ...data, _sender: S.username });
+      }
+    }
+
+    /** Send from member to host */
+    function sendHost(data) {
+      if (S.usePeer && S.hostConn && S.hostConn.open) {
+        S.hostConn.send(data);
+      } else if (S.bc) {
+        S.bc.postMessage({ ...data, _sender: S.username });
+      }
+    }
+
+    /** BroadcastChannel general send */
+    function bcSend(data) {
+      S.bc && S.bc.postMessage({ ...data, _sender: S.username });
+    }
+
+    /* ================================================================
+       MESSAGE HANDLER
+    ================================================================ */
+
+    function onMsg(d, fromId) {
+      switch (d.t) {
+
+        case 'join':
+          if (S.isHost) {
+            S.userMap[fromId] = d.username;
+            setUserCount(Object.keys(S.conns).length + 1);
+            sysMsg(`🎉 ${d.username} bergabung!`);
+            toast(`🎉 ${d.username} bergabung ke room!`);
+            // Give new member the current video state
+            if (S.videoUrl) {
+              const c = S.conns[fromId];
+              c && c.open && c.send({
+                t:'video-load', url:S.videoUrl,
+                time:VID.currentTime, playing:!VID.paused
+              });
+            }
+            // Relay join announcement to all
+            bcastAll({ t:'chat', user:'🤖 System', msg:`${d.username} bergabung 🎉` });
+            bcastAll({ t:'user-count', n: Object.keys(S.conns).length + 1 });
+          }
+          break;
+
+        case 'video-load':
+          if (!S.isHost) {
+            S.videoUrl = d.url;
+            applyLoad(d.url, d.time || 0, d.playing);
+          }
+          break;
+
+        case 'play':
+          if (!S.isHost) applyPlay(d.time);
+          break;
+
+        case 'pause':
+          if (!S.isHost) applyPause(d.time);
+          break;
+
+        case 'seek':
+          if (!S.isHost) applySeek(d.time);
+          break;
+
+        case 'sync':
+          // Periodic drift correction
+          if (!S.isHost) applySync(d.time, d.playing, d.ts);
+          break;
+
+        case 'chat':
+          addMsg(d.user, d.msg, false);
+          // Host relays to all other members (PeerJS only)
+          if (S.isHost && S.usePeer) {
+            Object.entries(S.conns).forEach(([pid,c]) => {
+              if (pid !== fromId && c.open) c.send(d);
+            });
+          }
+          break;
+
+        case 'user-count':
+          setUserCount(d.n);
+          break;
+
+        case 'req-sync':
+          // Member requesting immediate sync
+          if (S.isHost && S.videoUrl) {
+            const c = S.conns[fromId];
+            c && c.open && c.send({
+              t:'sync', time:VID.currentTime, playing:!VID.paused, ts:Date.now()
+            });
+          }
+          break;
+      }
+    }
+
+    /* ================================================================
+       VIDEO LOADING
+    ================================================================ */
+
+    /** Called by host when clicking "Muat" */
+    function loadVid() {
+      const raw = document.getElementById('url-inp').value.trim();
+      if (!raw) { showUrlErr('Link tidak boleh kosong!'); return; }
+
+      const url = toDirectUrl(raw);
+      if (!url) {
+        showUrlErr('Link tidak valid! Gunakan Google Drive share link atau URL video langsung.');
+        return;
+      }
+
+      document.getElementById('url-err').style.display = 'none';
+      S.videoUrl = url;
+
+      applyLoad(url, 0, false);
+
+      // Tell all members
+      bcastAll({ t:'video-load', url, time:0, playing:false });
+      toast('📽️ Video dimuat! Semua member akan menerima video ini.');
+    }
+
+    function showUrlErr(msg) {
+      const e = document.getElementById('url-err');
+      e.textContent = msg;
+      e.style.display = 'block';
+    }
+
+    /** Core: Load URL into the video element */
+    function applyLoad(url, startTime=0, autoPlay=false) {
+      const ph    = document.getElementById('vid-placeholder');
+      const ld    = document.getElementById('vid-loading');
+      const flash = document.getElementById('sync-flash');
+
+      ph.style.display   = 'none';
+      VID.style.display  = 'block';
+      ld.classList.add('show');
+
+      VID.src = url;
+      VID.load();
+
+      VID.onloadedmetadata = () => {
+        VID.currentTime = startTime;
+        ld.classList.remove('show');
+        updateProgress();
+        if (autoPlay) VID.play().catch(() => {});
+      };
+
+      VID.onerror = () => {
+        ld.classList.remove('show');
+        VID.style.display = 'none';
+        ph.style.display  = 'flex';
+        document.getElementById('ph-text').innerHTML =
+          '❌ Video gagal dimuat.<br>' +
+          '<small>Pastikan Google Drive di-share "Anyone with the link".<br>' +
+          'Atau coba link video MP4 langsung.</small>';
+        toast('❌ Video gagal dimuat. Cek sharing Google Drive.');
+      };
+
+      VID.onwaiting  = () => ld.classList.add('show');
+      VID.oncanplay  = () => ld.classList.remove('show');
+      VID.onplaying  = () => ld.classList.remove('show');
+    }
+
+    /* ================================================================
+       VIDEO SYNC — Apply host commands on member side
+    ================================================================ */
+
+    function applyPlay(t) {
+      flashSync();
+      if (Math.abs(VID.currentTime - t) > 0.8) VID.currentTime = t + 0.25; // rough latency comp
+      VID.play().catch(() => {});
+    }
+
+    function applyPause(t) {
+      VID.pause();
+      if (Math.abs(VID.currentTime - t) > 0.5) VID.currentTime = t;
+    }
+
+    function applySeek(t) {
+      flashSync();
+      VID.currentTime = t;
+    }
+
+    /**
+     * Periodic sync: correct drift if > 1.5 seconds off
+     * Accounts for network latency using timestamp comparison
+     */
+    function applySync(hostTime, hostPlaying, hostTs) {
+      const lag  = (Date.now() - hostTs) / 1000;
+      const adj  = hostTime + lag;
+      const drift= Math.abs(VID.currentTime - adj);
+
+      if (drift > 1.5) {
+        flashSync();
+        VID.currentTime = adj;
+      }
+
+      if (hostPlaying && VID.paused)   VID.play().catch(()=>{});
+      if (!hostPlaying && !VID.paused) VID.pause();
+    }
+
+    function flashSync() {
+      const el = document.getElementById('sync-flash');
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+
+    /* ================================================================
+       VIDEO CONTROLS (Host)
+    ================================================================ */
+
+    function togglePlay() {
+      if (!S.isHost) return;
+      if (!VID.src) { toast('⚠️ Muat video terlebih dahulu!'); return; }
+
+      if (VID.paused) {
+        VID.play().then(() => {
+          bcastAll({ t:'play', time:VID.currentTime, ts:Date.now() });
+        }).catch(e => console.warn(e));
+      } else {
+        VID.pause();
+        bcastAll({ t:'pause', time:VID.currentTime });
+      }
+    }
+
+    function onSeek(e) {
+      if (!S.isHost) return;
+      if (!VID.duration) return;
+      const bar  = document.getElementById('seek-bar');
+      const rect = bar.getBoundingClientRect();
+      const r    = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+      const t    = r * VID.duration;
+      VID.currentTime = t;
+      bcastAll({ t:'seek', time:t });
+    }
+
+    function toggleMute() {
+      VID.muted = !VID.muted;
+      updateVolIcon();
+    }
+
+    function setVol(v) {
+      VID.volume = parseFloat(v);
+      VID.muted  = VID.volume === 0;
+      updateVolIcon();
+    }
+
+    function setSpeed(v) {
+      VID.playbackRate = parseFloat(v);
+    }
+
+    function goFullscreen() {
+      const w = document.getElementById('vid-wrap');
+      if (!document.fullscreenElement) {
+        w.requestFullscreen().catch(() => {
+          VID.webkitEnterFullscreen && VID.webkitEnterFullscreen();
+        });
+      } else {
+        document.exitFullscreen();
+      }
+    }
+
+    /** Disable play/seek for members */
+    function lockControls() {
+      document.getElementById('btn-play').classList.add('locked');
+      const sb = document.getElementById('seek-bar');
+      sb.style.cursor = 'default';
+      sb.style.pointerEvents = 'none';
+    }
+
+    /* ── Video DOM event listeners ── */
+    VID.addEventListener('timeupdate',    updateProgress);
+    VID.addEventListener('durationchange',updateProgress);
+    VID.addEventListener('play',          updatePlayIcon);
+    VID.addEventListener('pause',         updatePlayIcon);
+
+    function updateProgress() {
+      if (!VID.duration) return;
+      const pct = (VID.currentTime / VID.duration) * 100;
+      document.getElementById('seek-fill').style.width = pct + '%';
+      document.getElementById('time-txt').textContent  =
+        `${fmt(VID.currentTime)} / ${fmt(VID.duration)}`;
+    }
+
+    function updatePlayIcon() {
+      const btn = document.getElementById('btn-play');
+      if (VID.paused) {
+        btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>';
+      } else {
+        btn.innerHTML = '<svg viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>';
+      }
+    }
+
+    function updateVolIcon() {
+      const svg = document.getElementById('vol-icon');
+      if (VID.muted || VID.volume === 0) {
+        svg.innerHTML = '<path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>';
+      } else {
+        svg.innerHTML = '<path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02z"/>';
+      }
+    }
+
+    /* ── Periodic host sync broadcast every 5 seconds ── */
+    function startSyncTimer() {
+      clearInterval(S.syncTimer);
+      S.syncTimer = setInterval(() => {
+        if (S.isHost && S.videoUrl && VID.readyState >= 2) {
+          bcastAll({
+            t:       'sync',
+            time:    VID.currentTime,
+            playing: !VID.paused,
+            ts:      Date.now()
+          });
+        }
+      }, 5000);
+    }
+
+    /* ── Re-sync when tab becomes visible ── */
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && S.roomId && !S.isHost) {
+        sendHost({ t:'req-sync' });
+      }
+    });
+
+    /* ================================================================
+       CHAT
+    ================================================================ */
+
+    function addMsg(user, msg, isSelf=false) {
+      const time = nowHM();
+      const isHostUser = user === S.username && S.isHost;
+
+      const html = `
+        <div class="msg-item">
+          <div class="msg-head">
+            <span class="msg-user ${isHostUser?'is-host':''}">${esc(user)}</span>
+            <span class="msg-time">${time}</span>
+          </div>
+          <div class="msg-body">${esc(msg)}</div>
+        </div>`;
+
+      appendMsg(html);
+
+      // Unread badge for mobile
+      if (!S.mobileOpen && !isSelf) {
+        S.unread++;
+        document.getElementById('chat-fab').classList.add('has-unread');
+      }
+    }
+
+    function sysMsg(txt) {
+      appendMsg(`<div class="sys-msg">${esc(txt)}</div>`);
+    }
+
+    function appendMsg(html) {
+      const d = document.getElementById('d-msgs');
+      const m = document.getElementById('m-msgs');
+      d.insertAdjacentHTML('beforeend', html);
+      m.insertAdjacentHTML('beforeend', html);
+      d.scrollTop = d.scrollHeight;
+      m.scrollTop = m.scrollHeight;
+    }
+
+    function sendChat(src) {
+      const inp = document.getElementById(src === 'd' ? 'd-inp' : 'm-inp');
+      const msg = inp.value.trim();
+      if (!msg) return;
+
+      // Clear both inputs
+      document.getElementById('d-inp').value = '';
+      document.getElementById('m-inp').value = '';
+      document.getElementById('d-inp').style.height = '';
+      document.getElementById('m-inp').style.height = '';
+
+      const data = { t:'chat', user: S.username, msg };
+      addMsg(S.username, msg, true);
+
+      if (S.isHost) {
+        bcastAll(data);
+      } else {
+        sendHost(data);
+        // BroadcastChannel: also broadcast so others on same browser see it
+        if (!S.usePeer && S.bc) bcSend(data);
+      }
+    }
+
+    function chatKey(e, src) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendChat(src);
+      }
+    }
+
+    function insEmoji(em) {
+      // Insert into active input
+      const inp = S.mobileOpen
+        ? document.getElementById('m-inp')
+        : document.getElementById('d-inp');
+      inp.value += em;
+      inp.focus();
+    }
+
+    /* ================================================================
+       MOBILE CHAT SHEET
+    ================================================================ */
+
+    function openMobileChat() {
+      S.mobileOpen = true;
+      S.unread = 0;
+      document.getElementById('chat-fab').classList.remove('has-unread');
+      document.getElementById('m-overlay').classList.add('open');
+      document.getElementById('m-overlay').style.display = 'block';
+      document.getElementById('m-chat-sheet').classList.add('open');
+      setTimeout(() => {
+        const m = document.getElementById('m-msgs');
+        m.scrollTop = m.scrollHeight;
+      }, 350);
+    }
+
+    function closeMobileChat() {
+      S.mobileOpen = false;
+      document.getElementById('m-overlay').classList.remove('open');
+      document.getElementById('m-chat-sheet').classList.remove('open');
+    }
+
+    /* ================================================================
+       ROOM UTILITIES
+    ================================================================ */
+
+    function copyLink() {
+      const url = `${location.origin}${location.pathname}?room=${S.roomId}`;
+      const fallback = `Room ID: ${S.roomId}\nLink: ${url}`;
+      navigator.clipboard.writeText(url).then(() => {
+        toast('📋 Link undangan dicopy!');
+      }).catch(() => {
+        // Fallback for browsers without clipboard API
+        const ta = document.createElement('textarea');
+        ta.value = fallback;
+        ta.style.position = 'fixed';
+        ta.style.opacity  = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        toast(`📋 Room ID: ${S.roomId} — Link dicopy!`);
+      });
+    }
+
+    /* ================================================================
+       AUTO-JOIN FROM URL PARAMS
+       If URL has ?room=XXXXX, auto-fill join tab
+    ================================================================ */
+    (function autoJoinFromURL() {
+      const p = new URLSearchParams(location.search);
+      const r = p.get('room');
+      if (r) {
+        switchTab('join');
+        document.getElementById('j-room').value = r.toUpperCase();
+        toast(`🔗 Room ID ${r} terdeteksi! Isi username lalu klik Masuk.`);
+      }
+    })();
+
+    /* ================================================================
+       TOUCH SEEK SUPPORT (mobile)
+    ================================================================ */
+    (function setupTouchSeek() {
+      const bar = document.getElementById('seek-bar');
+
+      function getSeekRatio(e) {
+        const rect = bar.getBoundingClientRect();
+        const x = (e.touches ? e.touches[0].clientX : e.clientX) - rect.left;
+        return Math.max(0, Math.min(1, x / rect.width));
+      }
+
+      bar.addEventListener('touchstart', e => {
+        if (!S.isHost || !VID.duration) return;
+        e.preventDefault();
+        const r = getSeekRatio(e);
+        VID.currentTime = r * VID.duration;
+      }, { passive: false });
+
+      bar.addEventListener('touchmove', e => {
+        if (!S.isHost || !VID.duration) return;
+        e.preventDefault();
+        const r = getSeekRatio(e);
+        document.getElementById('seek-fill').style.width = (r * 100) + '%';
+        VID.currentTime = r * VID.duration;
+      }, { passive: false });
+
+      bar.addEventListener('touchend', e => {
+        if (!S.isHost || !VID.duration) return;
+        bcastAll({ t:'seek', time: VID.currentTime });
+      });
+    })();
+
+  </script>
+</body>
+</html>
